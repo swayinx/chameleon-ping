@@ -45,9 +45,8 @@ from src.protocol import (
 SEED = 20261123
 FIG_DIR = REPO_ROOT / "experiments" / "figures"
 RESULTS_PATH = REPO_ROOT / "experiments" / "results.json"
-VAULT_FIG_DIR = Path(
-    "/home/chris/Mi_Vault/01_Universidad/Semestre_4/Redes_y_Comunicacion/Proyecto_Final/paper/figures"
-)
+_EXPORT_FIG_DIR_RAW = os.environ.get("CHAMELEON_EXPORT_FIG_DIR")
+EXPORT_FIG_DIR = Path(_EXPORT_FIG_DIR_RAW) if _EXPORT_FIG_DIR_RAW else None
 
 
 def _configure_matplotlib() -> None:
@@ -359,7 +358,8 @@ def _plot_fig3(exp3: dict) -> None:
 def main() -> int:
     _configure_matplotlib()
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    VAULT_FIG_DIR.mkdir(parents=True, exist_ok=True)
+    if EXPORT_FIG_DIR is not None:
+        EXPORT_FIG_DIR.mkdir(parents=True, exist_ok=True)
 
     rng = random.Random(SEED)
     keys = derive_keys("chameleon-benchmark-unsa-2026")
@@ -372,8 +372,9 @@ def main() -> int:
     _plot_fig2(exp2)
     _plot_fig3(exp3)
 
-    for pdf_file in FIG_DIR.glob("*.pdf"):
-        shutil.copy2(pdf_file, VAULT_FIG_DIR / pdf_file.name)
+    if EXPORT_FIG_DIR is not None:
+        for pdf_file in FIG_DIR.glob("*.pdf"):
+            shutil.copy2(pdf_file, EXPORT_FIG_DIR / pdf_file.name)
 
     results = {
         "seed": SEED,
@@ -383,7 +384,10 @@ def main() -> int:
     }
     RESULTS_PATH.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Benchmarks completados -> {RESULTS_PATH}")
-    print(f"Gráficas PDF copiadas a -> {VAULT_FIG_DIR}")
+    if EXPORT_FIG_DIR is not None:
+        print(f"Gráficas PDF copiadas a -> {EXPORT_FIG_DIR}")
+    else:
+        print(f"Gráficas PDF generadas en -> {FIG_DIR}")
     return 0
 
 

@@ -1,14 +1,29 @@
+# Python & uv
 .venv/
 __pycache__/
 *.py[cod]
+*.egg-info/
 .pytest_cache/
-target/
+.ruff_cache/
+
+# Build & PyInstaller
 build/
+dist/
+target/
 *.o
 *.so
+
+# Secrets & local agent/editor state
+.env
+.env.*
+.agents/
+.aistudio/
+.playwright-cli/
+CONTEXT.md
+
+# Generated captures & figures (keep docs/ screenshots)
 *.pcap
 *.pcapng
 *.pdf
 *.png
-.ruff_cache/
-dist/
+!docs/*.png
