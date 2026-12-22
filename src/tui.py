@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import dataclass
 import os
 import select
 import sys
@@ -11,6 +9,8 @@ import termios
 import threading
 import time
 import tty
+from collections import deque
+from dataclasses import dataclass
 
 from rich import box
 from rich.console import Console, Group
@@ -24,10 +24,10 @@ from rich.text import Text
 from src.detector import PositionalEntropyDetector, shannon_entropy
 from src.protocol import (
     ACTION_OPEN_TCP,
+    MAX_MESSAGE_BYTES,
     AuthenticationError,
     HeartbeatFrame,
     KeyBundle,
-    MAX_MESSAGE_BYTES,
     ProtocolError,
     Reassembler,
     SBAMessage,
@@ -439,7 +439,8 @@ def _mode_session(
             elif isinstance(event, HeartbeatFrame):
                 _add_event(
                     "IN",
-                    f"[{src_ip}] LATIDO Nodo #{event.node_id} Seq={event.monotonic_seq} Hash=0x{event.config_hash26:07x}",
+                    f"[{src_ip}] LATIDO Nodo #{event.node_id} Seq={event.monotonic_seq} "
+                    f"Hash=0x{event.config_hash26:07x}",
                     pkt.payload56,
                     h_val,
                 )
@@ -477,7 +478,11 @@ def _mode_session(
                 rtt, mir = transport.send_echo_and_wait_reply(dst_ip, icmp_pkt, icmp_id, seq, timeout=2.0)
                 with lock:
                     counters["tx"] += 1
-                rtxt = f"Echo Reply {rtt:.1f}ms (mirror={'SI' if mir else 'NO'})" if rtt is not None else "Sin Echo Reply"
+                rtxt = (
+                    f"Echo Reply {rtt:.1f}ms (mirror={'SI' if mir else 'NO'})"
+                    if rtt is not None
+                    else "Sin Echo Reply"
+                )
                 _add_event("OUT", f"[{idx + 1}/{total}] {label} -> {dst_ip} | H={h_val:.2f} b/B | {rtxt}", p56, h_val)
                 if idx < total - 1:
                     time.sleep(1.0)
@@ -570,7 +575,9 @@ def _mode_session(
 
         hist = Text()
         for item in ev_copy:
-            color = {"IN": "bold green", "OUT": "bold cyan", "SYS": "yellow", "ERR": "bold red"}.get(item.direction, "white")
+            color = {"IN": "bold green", "OUT": "bold cyan", "SYS": "yellow", "ERR": "bold red"}.get(
+                item.direction, "white"
+            )
             tag = {"IN": "◀ RECIBIDO", "OUT": "▶ ENVIADO ", "SYS": "• INFO    ", "ERR": "✖ ERROR   "}[item.direction]
             hist.append(f"{item.ts} {tag} ", style=color)
             hist.append(f"{item.summary}\n", style="white" if item.direction != "IN" else "bold white")
@@ -645,9 +652,8 @@ def _mode_session(
                             elif ch in ("\x7f", "\x08"):
                                 if input_buf:
                                     input_buf.pop()
-                            elif ch.isprintable():
-                                if len("".join(input_buf).encode("utf-8")) < MAX_MESSAGE_BYTES:
-                                    input_buf.append(ch)
+                            elif ch.isprintable() and len("".join(input_buf).encode("utf-8")) < MAX_MESSAGE_BYTES:
+                                input_buf.append(ch)
                 live.update(_render_chat())
     except KeyboardInterrupt:
         pass
@@ -658,7 +664,9 @@ def _mode_session(
     return dst_ip
 
 
-def _build_detector_table(detector: PositionalEntropyDetector, *, iface: str | None, err_msg: str | None = None) -> Table:
+def _build_detector_table(
+    detector: PositionalEntropyDetector, *, iface: str | None, err_msg: str | None = None
+) -> Table:
     flows = detector.snapshot_flows() if not err_msg else []
     n_alert = sum(1 for f in flows if f.vert_alert or f.hybrid_alert or f.intra_alert)
     n_ok = len(flows) - n_alert
@@ -717,7 +725,8 @@ def _build_detector_view(
     table = _build_detector_table(detector, iface=iface, err_msg=err_msg)
     legend = Text()
     legend.append(
-        "H_in: entropía intra [4.60..5.35] · H_vt: entropía vertical 16..47 (>0.50 alerta) · 11..15: tv_usec Linux (00 OK)\n",
+        "H_in: entropía intra [4.60..5.35] · H_vt: entropía vertical 16..47 (>0.50 alerta) "
+        "· 11..15: tv_usec Linux (00 OK)\n",
         style="dim",
     )
     legend.append("[3] W=3 · [5] W=5 · [0] W=10 · [c] Limpiar · [q / Ctrl+C] Volver", style="bold cyan")

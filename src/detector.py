@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections import Counter, deque
-from dataclasses import dataclass
 import math
 import struct
 import sys
 import time
+from collections import Counter, deque
+from dataclasses import dataclass
 
 from src.protocol import PAYLOAD_LEN
 
@@ -103,10 +103,7 @@ def make_native_linux_ping_payload(
     if not (0 <= tv_usec < 1_000_000):
         raise ValueError("tv_usec debe estar en [0, 999999].")
     header16 = struct.pack("<QQ", tv_sec, tv_usec)
-    if pattern:
-        pad = (pattern * (40 // len(pattern) + 1))[:40]
-    else:
-        pad = bytes(range(0x10, 0x38))
+    pad = (pattern * (40 // len(pattern) + 1))[:40] if pattern else bytes(range(0x10, 0x38))
     return header16 + pad
 
 

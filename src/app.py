@@ -7,6 +7,12 @@ import os
 import sys
 import threading
 import time
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    VERSION = version("chameleon-ping")
+except PackageNotFoundError:
+    VERSION = "0.1.0"
 
 from src.detector import PositionalEntropyDetector, make_native_linux_ping_payload
 from src.protocol import (
@@ -57,7 +63,10 @@ def run_selftest() -> int:
 
     # 2) SBA 3-packet burst out-of-order + anti-replay
     sba_frames, _bid, _ts1 = encode_sba_burst(keys, 1, ACTION_OPEN_TCP, 22, 60, "0.0.0.0", tv_sec_pkt1=now_ts)
-    sba_pkts = [build_icmp_packet(keys, f, icmp_id=0x2222, icmp_seq=i + 1, tv_sec=now_ts)[0] for i, f in enumerate(sba_frames)]
+    sba_pkts = [
+        build_icmp_packet(keys, f, icmp_id=0x2222, icmp_seq=i + 1, tv_sec=now_ts)[0]
+        for i, f in enumerate(sba_frames)
+    ]
     sba_ev = None
     for idx in (1, 2, 0):
         _p, ev = reasm.ingest("192.168.50.2", sba_pkts[idx])
@@ -81,12 +90,23 @@ def run_selftest() -> int:
         if seq >= 5:
             assert res.vert_alert, "Entropía vertical W=5 debe disparar alerta"
 
-    print("SELFTEST OK: AEAD, Base32 (0x10..0x2f), mensajes 4-ping, SBA out-of-order, Heartbeat y detector 0% FP verificados.")
+    print(
+        "SELFTEST OK: AEAD, Base32 (0x10..0x2f), mensajes 4-ping, SBA out-of-order, "
+        "Heartbeat y detector 0% FP verificados."
+    )
     return 0
 
 
+def _resolve_key(args: argparse.Namespace) -> str:
+    """Resolve shared secret from --key or CHAMELEON_KEY environment variable."""
+    key = getattr(args, "key", None) or os.environ.get("CHAMELEON_KEY")
+    if not key:
+        raise SystemExit("Error: proporciona --key o define la variable de entorno CHAMELEON_KEY.")
+    return key
+
+
 def _cmd_listen(args: argparse.Namespace) -> int:
-    keys = derive_keys(args.key)
+    keys = derive_keys(_resolve_key(args))
     fw = FirewallManager(dry_run=not args.apply_fw)
     reasm = Reassembler(keys)
     stop = threading.Event()
@@ -117,7 +137,7 @@ def _cmd_listen(args: argparse.Namespace) -> int:
 
 
 def _cmd_send(args: argparse.Namespace) -> int:
-    keys = derive_keys(args.key)
+    keys = derive_keys(_resolve_key(args))
     frames, _ = encode_short_message(args.msg)
     transport = RawICMPTransport()
     icmp_id = os.getpid() & 0xFFFF
@@ -131,13 +151,15 @@ def _cmd_send(args: argparse.Namespace) -> int:
 
 
 def _cmd_sba(args: argparse.Namespace) -> int:
-    keys = derive_keys(args.key)
+    keys = derive_keys(_resolve_key(args))
     ts1 = int(time.time())
     frames, bid, _ = encode_sba_burst(keys, 1, ACTION_OPEN_TCP, args.port, args.ttl, "0.0.0.0", tv_sec_pkt1=ts1)
     transport = RawICMPTransport()
     icmp_id = os.getpid() & 0xFFFF
     for idx, pt9 in enumerate(frames):
-        pkt, _p56, _ts = build_icmp_packet(keys, pt9, icmp_id=icmp_id, icmp_seq=idx + 1, tv_sec=ts1 if idx == 0 else None)
+        pkt, _p56, _ts = build_icmp_packet(
+            keys, pt9, icmp_id=icmp_id, icmp_seq=idx + 1, tv_sec=ts1 if idx == 0 else None
+        )
         rtt, mir = transport.send_echo_and_wait_reply(args.target, pkt, icmp_id, idx + 1)
         print(f"[SBA 0x{bid:03x} {idx + 1}/3] rtt={rtt}ms mirror={mir}")
         if idx < 2:
@@ -146,7 +168,7 @@ def _cmd_sba(args: argparse.Namespace) -> int:
 
 
 def _cmd_heartbeat(args: argparse.Namespace) -> int:
-    keys = derive_keys(args.key)
+    keys = derive_keys(_resolve_key(args))
     transport = RawICMPTransport()
     icmp_id = os.getpid() & 0xFFFF
     for idx in range(args.count):
@@ -186,36 +208,37 @@ def _cmd_detect(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Chameleon-Ping (TIF Redes - EPCC UNSA)")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     sub = parser.add_subparsers(dest="command")
     p_tui = sub.add_parser("tui", help="Abrir interfaz interactiva TUI (por defecto).")
     p_tui.add_argument(
         "--key",
         default=None,
-        help="Contraseña compartida opcional para entrar directo a CONVERSAR.",
+        help="Contraseña compartida opcional (o variable CHAMELEON_KEY) para entrar directo a CONVERSAR.",
     )
     sub.add_parser("selftest", help="Ejecutar prueba integral sin root.")
 
     p_listen = sub.add_parser("listen", help="Modo receptor headless.")
-    p_listen.add_argument("--key", required=True)
+    p_listen.add_argument("--key", default=None, help="Clave compartida (o variable de entorno CHAMELEON_KEY).")
     p_listen.add_argument("--iface", default=None)
     p_listen.add_argument("--apply-fw", action="store_true")
 
     p_send = sub.add_parser("send", help="Enviar mensaje corto.")
     p_send.add_argument("target")
     p_send.add_argument("--msg", required=True)
-    p_send.add_argument("--key", required=True)
+    p_send.add_argument("--key", default=None, help="Clave compartida (o variable de entorno CHAMELEON_KEY).")
     p_send.add_argument("--interval", type=float, default=1.0)
 
     p_sba = sub.add_parser("sba", help="Enviar ráfaga SBA de 3 pings (Escenario A).")
     p_sba.add_argument("target")
     p_sba.add_argument("--port", type=int, default=22)
     p_sba.add_argument("--ttl", type=int, default=60)
-    p_sba.add_argument("--key", required=True)
+    p_sba.add_argument("--key", default=None, help="Clave compartida (o variable de entorno CHAMELEON_KEY).")
     p_sba.add_argument("--interval", type=float, default=1.0)
 
     p_hb = sub.add_parser("heartbeat", help="Enviar Heartbeat criptográfico (Escenario B).")
     p_hb.add_argument("target")
-    p_hb.add_argument("--key", required=True)
+    p_hb.add_argument("--key", default=None, help="Clave compartida (o variable de entorno CHAMELEON_KEY).")
     p_hb.add_argument("--node-id", type=int, default=7)
     p_hb.add_argument("--flags", type=int, default=1)
     p_hb.add_argument("--seq", type=int, default=1)
@@ -233,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command in (None, "tui"):
-        run_tui(initial_key=getattr(args, "key", None))
+        run_tui(initial_key=getattr(args, "key", None) or os.environ.get("CHAMELEON_KEY"))
         return 0
     if args.command == "selftest":
         return run_selftest()

@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import random
 import shutil
 import struct
 import sys
 import time
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -202,8 +202,8 @@ def run_experiment_3(rng: random.Random, keys, runs: int = 100) -> dict:
     fpr: dict[str, list[float]] = {k: [] for k in detectors}
 
     for n_pkts in session_lengths:
-        hits_cham = {k: 0 for k in detectors}
-        hits_linux = {k: 0 for k in detectors}
+        hits_cham = dict.fromkeys(detectors, 0)
+        hits_linux = dict.fromkeys(detectors, 0)
         for r in range(runs):
             ts0 = base_ts + r * 50
             cham_session = []
@@ -340,8 +340,16 @@ def _plot_fig3(exp3: dict) -> None:
         ax.plot(ns, exp3["tpr"][key], fmt, color=color, linewidth=1.45, markersize=3.8, label=label)
 
     ax.axvline(3.0, color="#9467bd", linestyle=":", linewidth=1.1)
-    ax.text(3.3, 52.0, f"FPR(Híbrido)=0.0%\nCPU={exp3['cpu_mean_us']:.1f} μs/pkt\nRAM={exp3['ram_per_flow_bytes']} B/flujo",
-            fontsize=6.5, bbox=dict(boxstyle="round,pad=0.25", facecolor="#f7f7f7", edgecolor="#cccccc"))
+    label_txt = (
+        f"FPR(Híbrido)=0.0%\nCPU={exp3['cpu_mean_us']:.1f} μs/pkt\nRAM={exp3['ram_per_flow_bytes']} B/flujo"
+    )
+    ax.text(
+        3.3,
+        52.0,
+        label_txt,
+        fontsize=6.5,
+        bbox={"boxstyle": "round,pad=0.25", "facecolor": "#f7f7f7", "edgecolor": "#cccccc"},
+    )
 
     ax.set_xlabel("Longitud de sesión N [paquetes]")
     ax.set_ylabel("Tasa Verdaderos Positivos (TPR %)")

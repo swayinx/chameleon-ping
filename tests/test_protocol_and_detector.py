@@ -14,9 +14,9 @@ from src.detector import (
 )
 from src.protocol import (
     ACTION_OPEN_TCP,
+    ICMP_ECHO_REQUEST,
     AuthenticationError,
     HeartbeatFrame,
-    ICMP_ECHO_REQUEST,
     ProtocolError,
     Reassembler,
     SBAMessage,
@@ -248,6 +248,7 @@ def test_network_profile_ethernet_cable_allows_bidirectional() -> None:
 
 def test_extract_icmp_from_ethernet_frame() -> None:
     import socket
+
     from src.transport import extract_icmp_from_ethernet_frame
 
     eth_hdr = b"\xff" * 6 + b"\x11" * 6 + b"\x08\x00"

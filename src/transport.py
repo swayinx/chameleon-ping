@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
 import ipaddress
 import json
 import os
-from pathlib import Path
 import select
 import shutil
 import socket
 import subprocess
 import threading
 import time
-from typing import Callable
 import urllib.error
 import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from src.protocol import ICMP_ECHO_REPLY, ICMP_ECHO_REQUEST, ICMP_PACKET_LEN, PAYLOAD_LEN
 
@@ -111,7 +111,12 @@ class RawICMPTransport:
                     int.from_bytes(icmp_bytes[4:6], "big"),
                     int.from_bytes(icmp_bytes[6:8], "big"),
                 )
-                if r_type == ICMP_ECHO_REPLY and r_code == 0 and r_id == (icmp_id & 0xFFFF) and r_seq == (icmp_seq & 0xFFFF):
+                if (
+                    r_type == ICMP_ECHO_REPLY
+                    and r_code == 0
+                    and r_id == (icmp_id & 0xFFFF)
+                    and r_seq == (icmp_seq & 0xFFFF)
+                ):
                     rtt_ms = (time.monotonic() - t_start) * 1000.0
                     mirrored_ok = icmp_bytes[8:] == sent_payload
                     return rtt_ms, mirrored_ok
@@ -336,7 +341,10 @@ class LanHelper:
         """Assign 192.168.50.1/24 (pc1) or 192.168.50.2/24 (pc2) temporarily to iface."""
         cidr = "192.168.50.1/24" if role == "pc1" else "192.168.50.2/24"
         if os.geteuid() != 0:
-            return False, f"Requiere root. Ejecuta: sudo ip addr replace {cidr} dev {iface} && sudo ip link set {iface} up"
+            return (
+                False,
+                f"Requiere root. Ejecuta: sudo ip addr replace {cidr} dev {iface} && sudo ip link set {iface} up",
+            )
         p1 = subprocess.run(["ip", "addr", "replace", cidr, "dev", iface], capture_output=True, text=True, check=False)
         p2 = subprocess.run(["ip", "link", "set", iface, "up"], capture_output=True, text=True, check=False)
         if p1.returncode == 0 and p2.returncode == 0:
@@ -427,7 +435,13 @@ class LanHelper:
                 addr = ipaddress.IPv4Address(ip_str)
             except ipaddress.AddressValueError:
                 return False
-            return not (addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_multicast or addr.is_reserved)
+            return not (
+                addr.is_private
+                or addr.is_loopback
+                or addr.is_link_local
+                or addr.is_multicast
+                or addr.is_reserved
+            )
 
         # Priority 1: Direct cable LAN (192.168.50.1/.2 or wired interface UP with IPv4 on non-cloud hardware)
         for iface in interfaces:
@@ -487,7 +501,9 @@ class LanHelper:
                 active = next((i for i in interfaces if _first_ip(i)), None)
             ip = _first_ip(active) if active else None
             iface_name = active.name if active else None
-            cloud_label = "Servidor VPS / Cloud (Oracle Cloud)" if "oraclecloud" in dmi_lower else "Servidor VPS / Cloud"
+            cloud_label = (
+                "Servidor VPS / Cloud (Oracle Cloud)" if "oraclecloud" in dmi_lower else "Servidor VPS / Cloud"
+            )
             return NetworkProfile(
                 mode="public_server",
                 can_receive=True,
@@ -520,7 +536,7 @@ class LanHelper:
             iface=iface_name,
             local_ip=local_ip,
             peer_ip=None,
-            summary=f"Solo envío saliente (tras router NAT)",
+            summary="Solo envío saliente (tras router NAT)",
             receive_block_reason=reason,
             device_label="Laptop / PC personal (tras router NAT)",
         )

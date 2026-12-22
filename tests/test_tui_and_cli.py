@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from io import StringIO
 
+import pytest
 from rich.console import Console
 
-from src.app import build_parser, run_selftest
+from src.app import VERSION, _resolve_key, build_parser, main, run_selftest
 from src.detector import PositionalEntropyDetector, make_native_linux_ping_payload
 from src.protocol import build_icmp_packet, derive_keys, encode_heartbeat
 from src.transport import InterfaceInfo
@@ -142,3 +143,26 @@ def test_build_detector_view_summarizes_normal_and_alert_flows() -> None:
 
 def test_cli_selftest_passes() -> None:
     assert run_selftest() == 0
+
+
+def test_cli_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert VERSION in captured.out
+
+
+def test_resolve_key_uses_env_and_cli_priority(monkeypatch: pytest.MonkeyPatch) -> None:
+    parser = build_parser()
+    monkeypatch.setenv("CHAMELEON_KEY", "env-secret")
+
+    args_env = parser.parse_args(["listen"])
+    assert _resolve_key(args_env) == "env-secret"
+
+    args_cli = parser.parse_args(["listen", "--key", "cli-secret"])
+    assert _resolve_key(args_cli) == "cli-secret"
+
+    monkeypatch.delenv("CHAMELEON_KEY", raising=False)
+    with pytest.raises(SystemExit, match="CHAMELEON_KEY"):
+        _resolve_key(args_env)
