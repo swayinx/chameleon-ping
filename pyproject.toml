@@ -1,0 +1,26 @@
+[project]
+name = "chameleon-ping"
+version = "0.1.0"
+description = "Adversarial ICMP Echo micro-signaling protocol with ChaCha20-Poly1305 AEAD, Base32 (0x10..0x2f) Entropy Shaping, and positional inter-packet entropy detector (TIF EPCC UNSA)"
+readme = "CONTEXT.md"
+requires-python = ">=3.11"
+dependencies = [
+    "cryptography>=43.0.0",
+    "matplotlib>=3.9.0",
+    "numpy>=2.0.0",
+    "rich>=15.0.0",
+    "scapy>=2.6.0",
+]
+
+[project.scripts]
+chameleon-ping = "src.app:main"
+
+[dependency-groups]
+dev = [
+    "pyinstaller>=6.22.3",
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
