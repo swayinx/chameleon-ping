@@ -162,4 +162,4 @@ uv run chameleon-ping selftest
 
 ## License & Responsible Use
 
-Released under the [MIT License](./LICENSE). Academic research project in **Networks & Communications (EPCC — UNSA)** designed exclusively for defensive evaluation and controlled environments (e.g., Linux *network namespaces* via `scripts/setup_netns_demo.sh`).
+Released under the [MIT License](./LICENSE). Defensive network-security research tool designed exclusively for protocol evaluation, detection benchmarking, and controlled environments (e.g., Linux *network namespaces* via `scripts/setup_netns_demo.sh`).
